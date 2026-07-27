@@ -519,6 +519,8 @@
       const AUDIO_SRC = "mission.wav";
       const THEME_SRC = "theme.mp3";
       const FINALE_FADE_MS = 2400;
+      const PRE_AUDIO_SILENCE_MS = 1600;
+      const PRE_BGM_SILENCE_MS = 1800;
       const SFX = {
         activate: "sfx/boot_activate.wav",
         load: "sfx/boot_load.wav",
@@ -885,6 +887,14 @@
         void finaleEl.offsetWidth;
         finaleEl.classList.add("active");
 
+        state = STATE.PLAYING;
+        setPausedHint(false);
+
+        // Beat of silence while the image fades in, then BGM
+        await sleep(PRE_BGM_SILENCE_MS);
+
+        if (!isFinale || state !== STATE.PLAYING) return;
+
         if (audioCtx && audioCtx.state === "suspended") {
           await audioCtx.resume();
         }
@@ -895,9 +905,6 @@
         } catch (err) {
           console.warn("Theme play failed:", err);
         }
-
-        state = STATE.PLAYING;
-        setPausedHint(false);
       }
 
       function drawVisualizer() {
@@ -979,16 +986,21 @@
         activeEl = audioEl;
         isFinale = false;
 
+        // Show visualizer first, hold silence, then start mission audio
+        startVisualizer();
+        state = STATE.PLAYING;
+        setPausedHint(false);
+
+        await sleep(PRE_AUDIO_SILENCE_MS);
+
+        if (state !== STATE.PLAYING || isFinale) return;
+
         try {
           audioEl.currentTime = 0;
           await audioEl.play();
         } catch (err) {
           console.warn("Audio play failed:", err);
         }
-
-        startVisualizer();
-        state = STATE.PLAYING;
-        setPausedHint(false);
       }
 
       async function handleBootAndPlay() {
