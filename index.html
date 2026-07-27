@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Audio Link Visualizer</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      cursor: none;
+      -webkit-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    #boot {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-start;
+      padding: 8vh 6vw;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.6s ease;
+    }
+
+    #boot.fade-out {
+      opacity: 0;
+    }
+
+    #boot.hidden {
+      display: none;
+    }
+
+    #boot-lines {
+      font-family: "Consolas", "Courier New", "Lucida Console", monospace;
+      font-size: clamp(14px, 2.2vw, 22px);
+      line-height: 1.7;
+      color: #00ff66;
+      text-shadow: 0 0 8px rgba(0, 255, 102, 0.45);
+      white-space: pre;
+    }
+
+    #boot-lines .line {
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    #boot-lines .line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #visualizer {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 1.2s ease;
+      pointer-events: none;
+    }
+
+    #visualizer.active {
+      opacity: 1;
+    }
+
+    canvas {
+      display: block;
+      width: min(92vw, 1100px);
+      height: min(42vh, 320px);
+    }
+
+    #paused-hint {
+      position: fixed;
+      left: 50%;
+      bottom: 10vh;
+      transform: translateX(-50%);
+      z-index: 2;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: clamp(12px, 1.6vw, 16px);
+      letter-spacing: 0.35em;
+      color: rgba(0, 200, 255, 0.55);
+      text-shadow: 0 0 10px rgba(0, 200, 255, 0.35);
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+
+    #paused-hint.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div id="boot" class="hidden" aria-hidden="true">
+    <div id="boot-lines"></div>
+  </div>
+
+  <div id="visualizer" aria-hidden="true">
+    <canvas id="canvas"></canvas>
+  </div>
+
+  <div id="paused-hint">PAUSED</div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STATE = {
+        IDLE: 0,
+        BOOTING: 1,
+        PLAYING: 2,
+        PAUSED: 3,
+      };
+
+      const BOOT_LINES = [
+        "> INITIALIZING SYSTEM...",
+        "> ESTABLISHING SECURE CONNECTION...",
+        "> BYPASSING FIREWALL...",
+        "> ACCESS GRANTED.",
+        "> AUDIO LINK: ONLINE",
+      ];
+
+      const BOOT_LINE_DELAY_MS = 480;
+      const BOOT_FADE_MS = 600;
+      const AUDIO_SRC = "mission.wav";
+
+      let state = STATE.IDLE;
+      let isBooting = false;
+      let audioCtx = null;
+      let analyser = null;
+      let sourceNode = null;
+      let audioEl = null;
+      let animId = null;
+      let isAudioReady = false;
+
+      const bootEl = document.getElementById("boot");
+      const bootLinesEl = document.getElementById("boot-lines");
+      const visualizerEl = document.getElementById("visualizer");
+      const canvas = document.getElementById("canvas");
+      const pausedHint = document.getElementById("paused-hint");
+      const ctx = canvas.getContext("2d");
+
+      // Start buffering ASAP (before the user presses Enter)
+      audioEl = new Audio();
+      audioEl.preload = "auto";
+      audioEl.loop = true;
+      audioEl.src = AUDIO_SRC;
+      audioEl.load();
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssW = canvas.clientWidth;
+        const cssH = canvas.clientHeight;
+        canvas.width = Math.floor(cssW * dpr);
+        canvas.height = Math.floor(cssH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      async function runBootSequence() {
+        bootEl.classList.remove("hidden", "fade-out");
+        bootEl.setAttribute("aria-hidden", "false");
+        bootLinesEl.innerHTML = "";
+
+        for (const text of BOOT_LINES) {
+          const line = document.createElement("div");
+          line.className = "line";
+          line.textContent = text;
+          bootLinesEl.appendChild(line);
+          // Force reflow so the transition runs
+          void line.offsetWidth;
+          line.classList.add("visible");
+          await sleep(BOOT_LINE_DELAY_MS);
+        }
+
+        await sleep(350);
+        bootEl.classList.add("fade-out");
+        await sleep(BOOT_FADE_MS);
+        bootEl.classList.add("hidden");
+        bootEl.setAttribute("aria-hidden", "true");
+        bootLinesEl.innerHTML = "";
+      }
+
+      function waitForAudioReady(el) {
+        return new Promise((resolve, reject) => {
+          if (el.error) {
+            reject(el.error);
+            return;
+          }
+          if (el.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+            resolve();
+            return;
+          }
+          const onReady = () => {
+            cleanup();
+            resolve();
+          };
+          const onError = () => {
+            cleanup();
+            reject(el.error || new Error("Failed to load " + AUDIO_SRC));
+          };
+          const cleanup = () => {
+            el.removeEventListener("canplay", onReady);
+            el.removeEventListener("loadeddata", onReady);
+            el.removeEventListener("error", onError);
+          };
+          el.addEventListener("canplay", onReady, { once: true });
+          el.addEventListener("loadeddata", onReady, { once: true });
+          el.addEventListener("error", onError, { once: true });
+        });
+      }
+
+      /**
+       * Must run inside the user-gesture handler (before long awaits).
+       * Chrome autoplay policy blocks play() after the ~3s boot delay otherwise.
+       * Also avoid crossOrigin on file:// — it breaks local WAV loading.
+       */
+      async function unlockAudioOnGesture() {
+        if (isAudioReady) {
+          if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          return;
+        }
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.78;
+        analyser.minDecibels = -90;
+        analyser.maxDecibels = -10;
+
+        sourceNode = audioCtx.createMediaElementSource(audioEl);
+        sourceNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+
+        // Unlock HTMLMediaElement so play() works after the boot await
+        try {
+          await audioEl.play();
+          audioEl.pause();
+          audioEl.currentTime = 0;
+        } catch (_) {
+          /* unlock may fail until file is buffered; retry after boot */
+        }
+
+        isAudioReady = true;
+      }
+
+      function drawVisualizer() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+
+        if (!analyser) {
+          animId = requestAnimationFrame(drawVisualizer);
+          return;
+        }
+
+        const bufferLength = analyser.frequencyBinCount;
+        const data = new Uint8Array(bufferLength);
+        analyser.getByteFrequencyData(data);
+
+        const barCount = 48;
+        const gap = 4;
+        const usable = w * 0.92;
+        const barWidth = (usable - gap * (barCount - 1)) / barCount;
+        const startX = (w - usable) / 2;
+        const midY = h * 0.5;
+        const maxBarH = h * 0.42;
+
+        // Soft scanline / baseline
+        ctx.strokeStyle = "rgba(0, 180, 255, 0.12)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(startX, midY);
+        ctx.lineTo(startX + usable, midY);
+        ctx.stroke();
+
+        for (let i = 0; i < barCount; i++) {
+          // Sample mid-range frequencies for a denser SF look
+          const sampleIndex = Math.floor((i / barCount) * (bufferLength * 0.55)) + 2;
+          const value = data[Math.min(sampleIndex, bufferLength - 1)] / 255;
+          const barH = Math.max(3, value * maxBarH);
+          const x = startX + i * (barWidth + gap);
+
+          const grad = ctx.createLinearGradient(x, midY - barH, x, midY + barH);
+          grad.addColorStop(0, "rgba(0, 255, 140, 0.15)");
+          grad.addColorStop(0.35, "rgba(0, 255, 120, 0.95)");
+          grad.addColorStop(0.5, "rgba(0, 220, 255, 1)");
+          grad.addColorStop(0.65, "rgba(0, 255, 120, 0.95)");
+          grad.addColorStop(1, "rgba(0, 255, 140, 0.15)");
+
+          ctx.fillStyle = grad;
+          ctx.shadowColor = "rgba(0, 220, 180, 0.55)";
+          ctx.shadowBlur = 10;
+          ctx.fillRect(x, midY - barH, barWidth, barH * 2);
+        }
+
+        ctx.shadowBlur = 0;
+        animId = requestAnimationFrame(drawVisualizer);
+      }
+
+      function startVisualizer() {
+        resizeCanvas();
+        visualizerEl.classList.add("active");
+        visualizerEl.setAttribute("aria-hidden", "false");
+        if (animId == null) {
+          animId = requestAnimationFrame(drawVisualizer);
+        }
+      }
+
+      function setPausedHint(show) {
+        pausedHint.classList.toggle("show", show);
+      }
+
+      async function startPlayback() {
+        if (audioCtx && audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+
+        try {
+          await waitForAudioReady(audioEl);
+        } catch (err) {
+          console.error("Audio load failed:", err);
+        }
+
+        try {
+          audioEl.currentTime = 0;
+          await audioEl.play();
+        } catch (err) {
+          console.warn("Audio play failed:", err);
+        }
+
+        startVisualizer();
+        state = STATE.PLAYING;
+        setPausedHint(false);
+      }
+
+      async function handleBootAndPlay() {
+        if (isBooting || state !== STATE.IDLE) return;
+
+        isBooting = true;
+        state = STATE.BOOTING;
+
+        try {
+          // Unlock audio DURING the Enter/click gesture (before boot delay)
+          await unlockAudioOnGesture();
+          await runBootSequence();
+          await startPlayback();
+        } catch (err) {
+          console.error(err);
+          state = STATE.IDLE;
+        } finally {
+          isBooting = false;
+        }
+      }
+
+      async function togglePause() {
+        if (!isAudioReady || !audioEl) return;
+        if (state !== STATE.PLAYING && state !== STATE.PAUSED) return;
+
+        if (state === STATE.PLAYING) {
+          audioEl.pause();
+          state = STATE.PAUSED;
+          setPausedHint(true);
+        } else {
+          if (audioCtx && audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          try {
+            await audioEl.play();
+          } catch (err) {
+            console.warn("Audio resume failed:", err);
+          }
+          state = STATE.PLAYING;
+          setPausedHint(false);
+        }
+      }
+
+      async function onUserAction(event) {
+        // Ignore repeated keydown while held
+        if (event.type === "keydown" && event.repeat) return;
+        if (event.type === "keydown" && event.key !== "Enter") return;
+
+        if (isBooting || state === STATE.BOOTING) return;
+
+        if (state === STATE.IDLE) {
+          await handleBootAndPlay();
+          return;
+        }
+
+        if (state === STATE.PLAYING || state === STATE.PAUSED) {
+          await togglePause();
+        }
+      }
+
+      window.addEventListener("keydown", onUserAction);
+      window.addEventListener("click", onUserAction);
+      window.addEventListener("resize", resizeCanvas);
+
+      // Keep visualizer frozen visually when paused by still drawing last frame levels,
+      // but analyser naturally flatlines when audio is paused — that is intended.
+      document.addEventListener("visibilitychange", async () => {
+        if (document.hidden) return;
+        if (state === STATE.PLAYING && audioCtx && audioCtx.state === "suspended") {
+          try {
+            await audioCtx.resume();
+          } catch (_) {
+            /* ignore */
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
