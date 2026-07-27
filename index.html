@@ -13,6 +13,12 @@
       padding: 0;
     }
 
+    :root {
+      --boot-green: #00ff66;
+      --boot-cyan: #00e5ff;
+      --boot-dim: rgba(0, 255, 102, 0.35);
+    }
+
     html,
     body {
       width: 100%;
@@ -25,17 +31,17 @@
       touch-action: manipulation;
     }
 
+    /* ---- Boot overlay ---- */
     #boot {
       position: fixed;
       inset: 0;
       z-index: 2;
-      display: flex;
-      align-items: flex-start;
-      justify-content: flex-start;
-      padding: 8vh 6vw;
       pointer-events: none;
       opacity: 1;
-      transition: opacity 0.6s ease;
+      transition: opacity 0.85s ease;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(0, 40, 20, 0.45), transparent 55%),
+        #000;
     }
 
     #boot.fade-out {
@@ -46,26 +52,309 @@
       display: none;
     }
 
+    #boot.power-flash {
+      animation: powerFlash 0.55s ease-out;
+    }
+
+    @keyframes powerFlash {
+      0% { background-color: #001a0c; filter: brightness(2.4); }
+      35% { background-color: #000; filter: brightness(0.4); }
+      55% { filter: brightness(1.6); }
+      100% { filter: brightness(1); }
+    }
+
+    #boot.glitch {
+      animation: bootGlitch 0.35s steps(2, end);
+    }
+
+    @keyframes bootGlitch {
+      0% { transform: translate(0, 0); filter: none; }
+      20% { transform: translate(-6px, 1px); filter: hue-rotate(40deg); }
+      40% { transform: translate(5px, -2px); filter: hue-rotate(-30deg) contrast(1.4); }
+      60% { transform: translate(-3px, 0); }
+      100% { transform: translate(0, 0); filter: none; }
+    }
+
+    .scanlines,
+    .vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .scanlines {
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 2px,
+        rgba(0, 0, 0, 0.28) 2px,
+        rgba(0, 0, 0, 0.28) 4px
+      );
+      opacity: 0.45;
+      z-index: 5;
+    }
+
+    .vignette {
+      background: radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.75) 100%);
+      z-index: 4;
+    }
+
+    .hud-frame {
+      position: absolute;
+      inset: 4vh 4vw;
+      border: 1px solid rgba(0, 255, 102, 0.18);
+      z-index: 1;
+    }
+
+    .hud-frame::before,
+    .hud-frame::after {
+      content: "";
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--boot-green);
+      box-shadow: 0 0 12px rgba(0, 255, 102, 0.45);
+    }
+
+    .hud-frame::before {
+      top: -1px;
+      left: -1px;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .hud-frame::after {
+      right: -1px;
+      bottom: -1px;
+      border-left: none;
+      border-top: none;
+    }
+
+    .corner-br {
+      position: absolute;
+      right: -1px;
+      top: -1px;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--boot-cyan);
+      border-left: none;
+      border-bottom: none;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+    }
+
+    .corner-bl {
+      position: absolute;
+      left: -1px;
+      bottom: -1px;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--boot-cyan);
+      border-right: none;
+      border-top: none;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.35);
+    }
+
+    .boot-header {
+      position: absolute;
+      top: 7vh;
+      left: 7vw;
+      right: 7vw;
+      z-index: 3;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: "Consolas", "Courier New", "Lucida Console", monospace;
+      color: var(--boot-dim);
+      font-size: clamp(10px, 1.4vw, 13px);
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+    }
+
+    .boot-header .live {
+      color: var(--boot-cyan);
+      text-shadow: 0 0 8px rgba(0, 229, 255, 0.5);
+      animation: blink 1.1s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0.25; }
+    }
+
+    .boot-title {
+      position: absolute;
+      top: 12vh;
+      left: 7vw;
+      z-index: 3;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: clamp(18px, 3.2vw, 34px);
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--boot-green);
+      text-shadow:
+        0 0 12px rgba(0, 255, 102, 0.55),
+        0 0 40px rgba(0, 255, 102, 0.25);
+    }
+
+    .boot-title .cursor {
+      display: inline-block;
+      width: 0.55em;
+      margin-left: 2px;
+      background: var(--boot-green);
+      animation: blink 0.7s step-end infinite;
+      vertical-align: -0.05em;
+      height: 1em;
+    }
+
+    #hex-rain {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      opacity: 0.12;
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.35;
+      color: var(--boot-green);
+      white-space: pre;
+      overflow: hidden;
+      padding: 2vh 2vw;
+      pointer-events: none;
+    }
+
+    .boot-main {
+      position: absolute;
+      top: 24vh;
+      left: 7vw;
+      right: 7vw;
+      bottom: 18vh;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      gap: 1.6vh;
+    }
+
     #boot-lines {
       font-family: "Consolas", "Courier New", "Lucida Console", monospace;
-      font-size: clamp(14px, 2.2vw, 22px);
-      line-height: 1.7;
-      color: #00ff66;
+      font-size: clamp(13px, 2vw, 20px);
+      line-height: 1.75;
+      color: var(--boot-green);
       text-shadow: 0 0 8px rgba(0, 255, 102, 0.45);
       white-space: pre;
+      min-height: 40%;
     }
 
     #boot-lines .line {
       opacity: 0;
-      transform: translateY(4px);
-      transition: opacity 0.15s ease, transform 0.15s ease;
+      transform: translateX(-8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
     }
 
     #boot-lines .line.visible {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateX(0);
     }
 
+    #boot-lines .line.ok {
+      color: var(--boot-cyan);
+      text-shadow: 0 0 10px rgba(0, 229, 255, 0.55);
+    }
+
+    #boot-lines .line.alert {
+      color: #7dffb0;
+      letter-spacing: 0.04em;
+    }
+
+    #boot-lines .caret {
+      display: inline-block;
+      width: 0.55em;
+      height: 1em;
+      margin-left: 2px;
+      background: var(--boot-green);
+      vertical-align: -0.1em;
+      animation: blink 0.55s step-end infinite;
+    }
+
+    .progress-wrap {
+      margin-top: auto;
+      font-family: "Consolas", "Courier New", monospace;
+      color: var(--boot-dim);
+      font-size: clamp(10px, 1.3vw, 13px);
+      letter-spacing: 0.2em;
+    }
+
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 0.7vh;
+    }
+
+    .progress-label span:last-child {
+      color: var(--boot-green);
+    }
+
+    .progress-track {
+      height: 6px;
+      background: rgba(0, 255, 102, 0.12);
+      border: 1px solid rgba(0, 255, 102, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #00aa44, var(--boot-green), var(--boot-cyan));
+      box-shadow: 0 0 14px rgba(0, 255, 120, 0.65);
+      transition: width 0.35s ease;
+    }
+
+    .progress-track::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(255, 255, 255, 0.25),
+        transparent
+      );
+      transform: translateX(-100%);
+      animation: shimmer 1.4s linear infinite;
+    }
+
+    @keyframes shimmer {
+      100% { transform: translateX(100%); }
+    }
+
+    .scan-beam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      top: -10%;
+      z-index: 6;
+      background: linear-gradient(
+        90deg,
+        transparent,
+        rgba(0, 255, 140, 0.15),
+        rgba(0, 255, 180, 0.85),
+        rgba(0, 229, 255, 0.15),
+        transparent
+      );
+      box-shadow: 0 0 24px rgba(0, 255, 160, 0.55);
+      opacity: 0;
+    }
+
+    .scan-beam.active {
+      opacity: 1;
+      animation: scanDown 2.4s linear;
+    }
+
+    @keyframes scanDown {
+      from { top: 0; }
+      to { top: 100%; }
+    }
+
+    /* ---- Visualizer ---- */
     #visualizer {
       position: fixed;
       inset: 0;
@@ -76,6 +365,9 @@
       opacity: 0;
       transition: opacity 1.2s ease;
       pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 55%, rgba(0, 30, 40, 0.5), transparent 60%),
+        #000;
     }
 
     #visualizer.active {
@@ -111,7 +403,35 @@
 </head>
 <body>
   <div id="boot" class="hidden" aria-hidden="true">
-    <div id="boot-lines"></div>
+    <div class="scanlines"></div>
+    <div class="vignette"></div>
+    <div class="scan-beam" id="scan-beam"></div>
+    <div id="hex-rain" aria-hidden="true"></div>
+
+    <div class="hud-frame">
+      <span class="corner-br"></span>
+      <span class="corner-bl"></span>
+    </div>
+
+    <div class="boot-header">
+      <span>SECURE CHANNEL // NODE-07</span>
+      <span class="live">● LINKING</span>
+    </div>
+
+    <div class="boot-title">AUDIO LINK<span class="cursor"></span></div>
+
+    <div class="boot-main">
+      <div id="boot-lines"></div>
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>BOOT SEQUENCE</span>
+          <span id="progress-pct">00%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="visualizer" aria-hidden="true">
@@ -131,17 +451,28 @@
         PAUSED: 3,
       };
 
-      const BOOT_LINES = [
-        "> INITIALIZING SYSTEM...",
-        "> ESTABLISHING SECURE CONNECTION...",
-        "> BYPASSING FIREWALL...",
-        "> ACCESS GRANTED.",
-        "> AUDIO LINK: ONLINE",
+      const BOOT_STEPS = [
+        { text: "> INITIALIZING SYSTEM...", delay: 520, sfx: "bleep", cls: "" },
+        { text: "> ESTABLISHING SECURE CONNECTION...", delay: 580, sfx: "scan", cls: "" },
+        { text: "> BYPASSING FIREWALL...", delay: 640, sfx: "glitch", cls: "alert", glitch: true },
+        { text: "> ACCESS GRANTED.", delay: 700, sfx: "granted", cls: "ok" },
+        { text: "> AUDIO LINK: ONLINE", delay: 620, sfx: "online", cls: "ok" },
       ];
 
-      const BOOT_LINE_DELAY_MS = 480;
-      const BOOT_FADE_MS = 600;
+      const BOOT_FADE_MS = 850;
       const AUDIO_SRC = "mission.wav";
+      const SFX = {
+        activate: "sfx/boot_activate.wav",
+        load: "sfx/boot_load.wav",
+        bleep: "sfx/boot_bleep.wav",
+        glitch: "sfx/boot_glitch.wav",
+        hum: "sfx/boot_hum.wav",
+        granted: "sfx/access_granted.wav",
+        online: "sfx/online_confirm.wav",
+        sweep: "sfx/sweep_in.wav",
+        click: "sfx/typing_click.wav",
+        scan: "sfx/scan_bleep.wav",
+      };
 
       let state = STATE.IDLE;
       let isBooting = false;
@@ -150,20 +481,40 @@
       let sourceNode = null;
       let audioEl = null;
       let animId = null;
+      let hexRainId = null;
       let isAudioReady = false;
+      const sfxEls = {};
+      let humEl = null;
 
       const bootEl = document.getElementById("boot");
       const bootLinesEl = document.getElementById("boot-lines");
       const visualizerEl = document.getElementById("visualizer");
       const canvas = document.getElementById("canvas");
       const pausedHint = document.getElementById("paused-hint");
+      const progressFill = document.getElementById("progress-fill");
+      const progressPct = document.getElementById("progress-pct");
+      const scanBeam = document.getElementById("scan-beam");
+      const hexRain = document.getElementById("hex-rain");
+      const liveEl = bootEl.querySelector(".live");
       const ctx = canvas.getContext("2d");
 
-      // Start buffering ASAP (before the user presses Enter)
       audioEl = new Audio();
       audioEl.preload = "auto";
       audioEl.src = AUDIO_SRC;
       audioEl.load();
+
+      // Preload free Mixkit SFX (Audio elements work with file://; fetch does not)
+      Object.keys(SFX).forEach((key) => {
+        const el = new Audio(SFX[key]);
+        el.preload = "auto";
+        el.load();
+        sfxEls[key] = el;
+      });
+      humEl = sfxEls.hum;
+      if (humEl) {
+        humEl.loop = true;
+        humEl.volume = 0.18;
+      }
 
       function sleep(ms) {
         return new Promise((resolve) => setTimeout(resolve, ms));
@@ -178,28 +529,197 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
 
+      function setProgress(pct) {
+        const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+        progressFill.style.width = clamped + "%";
+        progressPct.textContent = String(clamped).padStart(2, "0") + "%";
+      }
+
+      function triggerClass(el, className, ms) {
+        el.classList.remove(className);
+        void el.offsetWidth;
+        el.classList.add(className);
+        setTimeout(() => el.classList.remove(className), ms);
+      }
+
+      function startHexRain() {
+        const cols = Math.floor(window.innerWidth / 14);
+        const rows = Math.floor(window.innerHeight / 14);
+        const chars = "0123456789ABCDEF";
+        function paint() {
+          let out = "";
+          for (let r = 0; r < rows; r++) {
+            let line = "";
+            for (let c = 0; c < cols; c++) {
+              line += Math.random() > 0.82 ? chars[(Math.random() * 16) | 0] : " ";
+            }
+            out += line + "\n";
+          }
+          hexRain.textContent = out;
+        }
+        paint();
+        hexRainId = setInterval(paint, 90);
+      }
+
+      function stopHexRain() {
+        if (hexRainId != null) {
+          clearInterval(hexRainId);
+          hexRainId = null;
+        }
+        hexRain.textContent = "";
+      }
+
+      async function unlockSfxElements() {
+        const unlockOne = async (el) => {
+          if (!el) return;
+          try {
+            el.muted = true;
+            await el.play();
+            el.pause();
+            el.currentTime = 0;
+            el.muted = false;
+          } catch (_) {
+            el.muted = false;
+          }
+        };
+        await Promise.all(Object.values(sfxEls).map(unlockOne));
+      }
+
+      function playSfx(key, opts) {
+        const base = sfxEls[key];
+        if (!base) return null;
+        const el = base.cloneNode(true);
+        el.volume = opts && opts.volume != null ? opts.volume : 0.55;
+        if (opts && opts.playbackRate) {
+          try {
+            el.playbackRate = opts.playbackRate;
+          } catch (_) {
+            /* ignore */
+          }
+        }
+        el.play().catch(() => {});
+        return el;
+      }
+
+      function startHum() {
+        if (!humEl) return;
+        stopHum(0);
+        humEl.volume = 0.18;
+        humEl.currentTime = 0;
+        humEl.play().catch(() => {});
+      }
+
+      function stopHum(fadeMs) {
+        if (!humEl) return;
+        const el = humEl;
+        const fade = fadeMs || 0;
+        if (fade <= 0) {
+          el.pause();
+          el.currentTime = 0;
+          return;
+        }
+        const startVol = el.volume;
+        const steps = 8;
+        const stepMs = fade / steps;
+        let i = 0;
+        const timer = setInterval(() => {
+          i += 1;
+          el.volume = Math.max(0, startVol * (1 - i / steps));
+          if (i >= steps) {
+            clearInterval(timer);
+            el.pause();
+            el.currentTime = 0;
+            el.volume = 0.18;
+          }
+        }, stepMs);
+      }
+
+      async function typeLine(text, cls) {
+        const line = document.createElement("div");
+        line.className = "line" + (cls ? " " + cls : "");
+        bootLinesEl.appendChild(line);
+        void line.offsetWidth;
+        line.classList.add("visible");
+
+        const caret = document.createElement("span");
+        caret.className = "caret";
+
+        const prompt = text.slice(0, 2);
+        const body = text.slice(2);
+        line.textContent = prompt;
+        line.appendChild(caret);
+
+        for (let i = 0; i < body.length; i++) {
+          caret.remove();
+          line.textContent = prompt + body.slice(0, i + 1);
+          line.appendChild(caret);
+          if (i % 2 === 0) {
+            playSfx("click", { volume: 0.18, playbackRate: 0.9 + Math.random() * 0.35 });
+          }
+          await sleep(18 + Math.random() * 22);
+        }
+
+        caret.remove();
+        line.textContent = text;
+        return line;
+      }
+
       async function runBootSequence() {
         bootEl.classList.remove("hidden", "fade-out");
         bootEl.setAttribute("aria-hidden", "false");
         bootLinesEl.innerHTML = "";
+        setProgress(0);
+        liveEl.textContent = "● LINKING";
+        liveEl.classList.add("live");
 
-        for (const text of BOOT_LINES) {
-          const line = document.createElement("div");
-          line.className = "line";
-          line.textContent = text;
-          bootLinesEl.appendChild(line);
-          // Force reflow so the transition runs
-          void line.offsetWidth;
-          line.classList.add("visible");
-          await sleep(BOOT_LINE_DELAY_MS);
+        startHexRain();
+        triggerClass(bootEl, "power-flash", 560);
+        scanBeam.classList.remove("active");
+        void scanBeam.offsetWidth;
+        scanBeam.classList.add("active");
+
+        playSfx("activate", { volume: 0.7 });
+        await sleep(180);
+        playSfx("load", { volume: 0.45 });
+        startHum();
+
+        await sleep(420);
+
+        for (let i = 0; i < BOOT_STEPS.length; i++) {
+          const step = BOOT_STEPS[i];
+          setProgress(((i + 0.35) / BOOT_STEPS.length) * 100);
+
+          if (step.glitch) {
+            triggerClass(bootEl, "glitch", 360);
+            playSfx("glitch", { volume: 0.4 });
+          } else if (step.sfx === "bleep") {
+            playSfx("bleep", { volume: 0.45 });
+          } else if (step.sfx === "scan") {
+            playSfx("scan", { volume: 0.4 });
+          } else if (step.sfx === "granted") {
+            playSfx("granted", { volume: 0.65 });
+          } else if (step.sfx === "online") {
+            playSfx("online", { volume: 0.6 });
+          }
+
+          await typeLine(step.text, step.cls);
+          setProgress(((i + 1) / BOOT_STEPS.length) * 100);
+          await sleep(step.delay * 0.35);
         }
 
-        await sleep(350);
+        liveEl.textContent = "● ONLINE";
+        await sleep(280);
+        playSfx("sweep", { volume: 0.55 });
+        stopHum(700);
+
         bootEl.classList.add("fade-out");
         await sleep(BOOT_FADE_MS);
         bootEl.classList.add("hidden");
         bootEl.setAttribute("aria-hidden", "true");
         bootLinesEl.innerHTML = "";
+        scanBeam.classList.remove("active");
+        stopHexRain();
+        setProgress(0);
       }
 
       function waitForAudioReady(el) {
@@ -231,16 +751,12 @@
         });
       }
 
-      /**
-       * Must run inside the user-gesture handler (before long awaits).
-       * Chrome autoplay policy blocks play() after the ~3s boot delay otherwise.
-       * Also avoid crossOrigin on file:// — it breaks local WAV loading.
-       */
       async function unlockAudioOnGesture() {
         if (isAudioReady) {
           if (audioCtx.state === "suspended") {
             await audioCtx.resume();
           }
+          await unlockSfxElements();
           return;
         }
 
@@ -259,15 +775,15 @@
           await audioCtx.resume();
         }
 
-        // Unlock HTMLMediaElement so play() works after the boot await
         try {
           await audioEl.play();
           audioEl.pause();
           audioEl.currentTime = 0;
         } catch (_) {
-          /* unlock may fail until file is buffered; retry after boot */
+          /* unlock may fail until buffered */
         }
 
+        await unlockSfxElements();
         isAudioReady = true;
       }
 
@@ -293,7 +809,6 @@
         const midY = h * 0.5;
         const maxBarH = h * 0.42;
 
-        // Soft scanline / baseline
         ctx.strokeStyle = "rgba(0, 180, 255, 0.12)";
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -302,7 +817,6 @@
         ctx.stroke();
 
         for (let i = 0; i < barCount; i++) {
-          // Sample mid-range frequencies for a denser SF look
           const sampleIndex = Math.floor((i / barCount) * (bufferLength * 0.55)) + 2;
           const value = data[Math.min(sampleIndex, bufferLength - 1)] / 255;
           const barH = Math.max(3, value * maxBarH);
@@ -368,12 +882,13 @@
         state = STATE.BOOTING;
 
         try {
-          // Unlock audio DURING the Enter/click gesture (before boot delay)
           await unlockAudioOnGesture();
           await runBootSequence();
           await startPlayback();
         } catch (err) {
           console.error(err);
+          stopHum(100);
+          stopHexRain();
           state = STATE.IDLE;
         } finally {
           isBooting = false;
@@ -388,6 +903,7 @@
           audioEl.pause();
           state = STATE.PAUSED;
           setPausedHint(true);
+          playSfx("bleep", { volume: 0.35, playbackRate: 0.85 });
         } else {
           if (audioCtx && audioCtx.state === "suspended") {
             await audioCtx.resume();
@@ -399,11 +915,11 @@
           }
           state = STATE.PLAYING;
           setPausedHint(false);
+          playSfx("online", { volume: 0.4 });
         }
       }
 
       async function onUserAction(event) {
-        // Ignore repeated keydown while held
         if (event.type === "keydown" && event.repeat) return;
         if (event.type === "keydown" && event.key !== "Enter") return;
 
@@ -423,8 +939,6 @@
       window.addEventListener("click", onUserAction);
       window.addEventListener("resize", resizeCanvas);
 
-      // Keep visualizer frozen visually when paused by still drawing last frame levels,
-      // but analyser naturally flatlines when audio is paused — that is intended.
       document.addEventListener("visibilitychange", async () => {
         if (document.hidden) return;
         if (state === STATE.PLAYING && audioCtx && audioCtx.state === "suspended") {

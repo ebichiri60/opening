@@ -1,0 +1,15 @@
+Mixkit Sound Effects (https://mixkit.co)
+License: Mixkit License — free for personal and commercial use.
+https://mixkit.co/license/#sfxFree
+
+Files in this folder (source titles):
+- boot_activate.wav  … Machine activation short
+- boot_load.wav      … Sci fi loading operative system
+- boot_bleep.wav     … High tech bleep
+- boot_glitch.wav    … Small sci fi glitch
+- boot_hum.wav       … Technological futuristic hum
+- access_granted.wav … Cybernetic technology affirmation
+- online_confirm.wav … High tech bleep confirmation
+- sweep_in.wav       … Futuristic cinematic sweep
+- typing_click.wav   … Sci fi click
+- scan_bleep.wav     … Fast sci fi bleep
