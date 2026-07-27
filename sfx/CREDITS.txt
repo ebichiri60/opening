@@ -13,3 +13,6 @@ Files in this folder (source titles):
 - sweep_in.wav       … Futuristic cinematic sweep
 - typing_click.wav   … Sci fi click
 - scan_bleep.wav     … Fast sci fi bleep
+
+Mixkit Music (https://mixkit.co/free-stock-music/)
+- theme.mp3 �c Life's a Movie by Arulo (Mixkit License)

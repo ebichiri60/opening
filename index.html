@@ -399,6 +399,58 @@
     #paused-hint.show {
       opacity: 1;
     }
+
+    /* ---- Finale / opening image ---- */
+    #finale {
+      position: fixed;
+      inset: 0;
+      z-index: 3;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 2.4s ease;
+      background: #000;
+    }
+
+    #finale.active {
+      opacity: 1;
+    }
+
+    #finale.hidden {
+      display: none;
+    }
+
+    #finale-image {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      transform: scale(1.06);
+      transition: transform 8s ease-out;
+      filter: brightness(0.92) contrast(1.05);
+    }
+
+    #finale.active #finale-image {
+      transform: scale(1);
+    }
+
+    #finale::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, 0.45) 100%),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0,
+          transparent 3px,
+          rgba(0, 0, 0, 0.12) 3px,
+          rgba(0, 0, 0, 0.12) 4px
+        );
+      pointer-events: none;
+      opacity: 0.55;
+    }
   </style>
 </head>
 <body>
@@ -438,6 +490,10 @@
     <canvas id="canvas"></canvas>
   </div>
 
+  <div id="finale" class="hidden" aria-hidden="true">
+    <img id="finale-image" src="opening.jpg" alt="" />
+  </div>
+
   <div id="paused-hint">PAUSED</div>
 
   <script>
@@ -461,6 +517,8 @@
 
       const BOOT_FADE_MS = 850;
       const AUDIO_SRC = "mission.wav";
+      const THEME_SRC = "theme.mp3";
+      const FINALE_FADE_MS = 2400;
       const SFX = {
         activate: "sfx/boot_activate.wav",
         load: "sfx/boot_load.wav",
@@ -476,10 +534,14 @@
 
       let state = STATE.IDLE;
       let isBooting = false;
+      let isFinale = false;
       let audioCtx = null;
       let analyser = null;
       let sourceNode = null;
+      let themeSourceNode = null;
       let audioEl = null;
+      let themeEl = null;
+      let activeEl = null;
       let animId = null;
       let hexRainId = null;
       let isAudioReady = false;
@@ -489,6 +551,7 @@
       const bootEl = document.getElementById("boot");
       const bootLinesEl = document.getElementById("boot-lines");
       const visualizerEl = document.getElementById("visualizer");
+      const finaleEl = document.getElementById("finale");
       const canvas = document.getElementById("canvas");
       const pausedHint = document.getElementById("paused-hint");
       const progressFill = document.getElementById("progress-fill");
@@ -502,6 +565,15 @@
       audioEl.preload = "auto";
       audioEl.src = AUDIO_SRC;
       audioEl.load();
+
+      themeEl = new Audio();
+      themeEl.preload = "auto";
+      themeEl.src = THEME_SRC;
+      themeEl.loop = true;
+      themeEl.volume = 0.9;
+      themeEl.load();
+
+      activeEl = audioEl;
 
       // Preload free Mixkit SFX (Audio elements work with file://; fetch does not)
       Object.keys(SFX).forEach((key) => {
@@ -582,7 +654,10 @@
             el.muted = false;
           }
         };
-        await Promise.all(Object.values(sfxEls).map(unlockOne));
+        await Promise.all([
+          ...Object.values(sfxEls).map(unlockOne),
+          unlockOne(themeEl),
+        ]);
       }
 
       function playSfx(key, opts) {
@@ -771,6 +846,14 @@
         sourceNode.connect(analyser);
         analyser.connect(audioCtx.destination);
 
+        // Theme also feeds analyser so bars can react during finale if needed
+        try {
+          themeSourceNode = audioCtx.createMediaElementSource(themeEl);
+          themeSourceNode.connect(analyser);
+        } catch (_) {
+          /* already connected */
+        }
+
         if (audioCtx.state === "suspended") {
           await audioCtx.resume();
         }
@@ -785,6 +868,36 @@
 
         await unlockSfxElements();
         isAudioReady = true;
+      }
+
+      async function startFinale() {
+        if (isFinale) return;
+        isFinale = true;
+        activeEl = themeEl;
+
+        playSfx("sweep", { volume: 0.5 });
+
+        visualizerEl.classList.remove("active");
+        visualizerEl.setAttribute("aria-hidden", "true");
+
+        finaleEl.classList.remove("hidden");
+        finaleEl.setAttribute("aria-hidden", "false");
+        void finaleEl.offsetWidth;
+        finaleEl.classList.add("active");
+
+        if (audioCtx && audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+
+        try {
+          themeEl.currentTime = 0;
+          await themeEl.play();
+        } catch (err) {
+          console.warn("Theme play failed:", err);
+        }
+
+        state = STATE.PLAYING;
+        setPausedHint(false);
       }
 
       function drawVisualizer() {
@@ -863,6 +976,9 @@
           console.error("Audio load failed:", err);
         }
 
+        activeEl = audioEl;
+        isFinale = false;
+
         try {
           audioEl.currentTime = 0;
           await audioEl.play();
@@ -896,11 +1012,11 @@
       }
 
       async function togglePause() {
-        if (!isAudioReady || !audioEl) return;
+        if (!isAudioReady || !activeEl) return;
         if (state !== STATE.PLAYING && state !== STATE.PAUSED) return;
 
         if (state === STATE.PLAYING) {
-          audioEl.pause();
+          activeEl.pause();
           state = STATE.PAUSED;
           setPausedHint(true);
           playSfx("bleep", { volume: 0.35, playbackRate: 0.85 });
@@ -909,7 +1025,7 @@
             await audioCtx.resume();
           }
           try {
-            await audioEl.play();
+            await activeEl.play();
           } catch (err) {
             console.warn("Audio resume failed:", err);
           }
@@ -934,6 +1050,11 @@
           await togglePause();
         }
       }
+
+      audioEl.addEventListener("ended", () => {
+        if (state === STATE.IDLE || state === STATE.BOOTING) return;
+        startFinale();
+      });
 
       window.addEventListener("keydown", onUserAction);
       window.addEventListener("click", onUserAction);
