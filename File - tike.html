@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ごほうびチケット（直線切り・3列版）</title>
+<style>
+    @import url('https://fonts.googleapis.com/css2?family=Kiwi+Maru:wght@400;500&family=M+PLUS+Rounded+1c:wght@700&display=swap');
+
+    body {
+        font-family: 'M PLUS Rounded 1c', sans-serif;
+        background-color: #ffffff;
+        color: #4A4541;
+        margin: 0;
+        /* A4ふちあり印刷を想定し、余白を少し調整 */
+        padding: 10px;
+    }
+
+    /* 印刷時の注意事項（ボタン等）は印刷時に非表示 */
+    .no-print {
+        text-align: center;
+        margin-bottom: 15px;
+    }
+    .no-print button {
+        background-color: #9CBBA8;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        font-size: 14px;
+        font-weight: bold;
+        border-radius: 30px;
+        cursor: pointer;
+        box-shadow: 0 4px 10px rgba(139, 168, 150, 0.3);
+    }
+
+    .message {
+        text-align: center;
+        font-family: 'Kiwi Maru', serif;
+        color: #948E86;
+        margin-bottom: 20px;
+        font-size: 14px;
+    }
+
+    /* 3列のグリッドレイアウト */
+    .ticket-container {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr); /* 3列に分割 */
+        width: 100%;
+        max-width: 1000px;
+        margin: 0 auto;
+        border-top: 2px dashed #DED8CC;
+        border-left: 2px dashed #DED8CC;
+    }
+
+    .ticket {
+        /* 3列でバランスが良くなるよう高さを少し調整 */
+        height: 100px; 
+        background-color: #FDFBF9;
+        border-right: 2px dashed #DED8CC;
+        border-bottom: 2px dashed #DED8CC;
+        position: relative;
+        display: flex;
+        align-items: center;
+        /* 幅が狭くなるため、内側の余白を小さく */
+        padding: 8px 10px; 
+        box-sizing: border-box;
+        
+        /* 印刷時にチケットがページをまたいで半分に割れるのを防ぐ */
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .ticket-left {
+        flex-shrink: 0;
+        /* アイコンのサイズを少し縮小 */
+        font-size: 24pt; 
+        margin-right: 8px;
+        filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.1));
+    }
+
+    .ticket-right {
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .ticket-title {
+        /* 3列でもはみ出さないよう文字サイズを調整 */
+        font-size: 11pt; 
+        font-weight: 700;
+        margin: 0 0 4px 0;
+        letter-spacing: 0.05em;
+    }
+
+    .ticket-desc {
+        font-family: 'Kiwi Maru', serif;
+        /* 説明文のサイズを調整 */
+        font-size: 7.5pt; 
+        color: #555;
+        margin: 0;
+        line-height: 1.3;
+    }
+
+    /* バリエーションごとの色 */
+    .ticket.song { background-color: rgba(143, 178, 190, 0.15); }
+    .ticket.song .ticket-title { color: #588798; }
+    
+    .ticket.video { background-color: rgba(234, 189, 112, 0.15); }
+    .ticket.video .ticket-title { color: #C9963D; }
+
+    .ticket.juice { background-color: rgba(156, 187, 168, 0.15); }
+    .ticket.juice .ticket-title { color: #6D947C; }
+
+    .ticket.snack { background-color: rgba(229, 143, 118, 0.15); }
+    .ticket.snack .ticket-title { color: #C4674C; }
+
+    .ticket.souvenir { background-color: rgba(180, 146, 185, 0.15); }
+    .ticket.souvenir .ticket-title { color: #8F6695; }
+
+    @media print {
+        body { padding: 0; }
+        .no-print { display: none; }
+        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    }
+</style>
+</head>
+<body>
+
+    <div class="no-print">
+        <button onclick="window.print()">PDFに出力する（印刷）</button>
+        <p style="margin-top: 10px; font-size: 13px;">
+            ※A4の用紙にふちありで印刷してください。重なる点線を一直線に切るだけで完成します。
+        </p>
+    </div>
+
+    <p class="message">
+        てんせんに そって はさみで きってね！ ✂️
+    </p>
+
+    <div class="ticket-container" id="ticket-board"></div>
+
+    <script>
+        const ticketsData = [
+            { 
+                class: 'song', 
+                icon: '🎵', 
+                title: 'DJチケット', 
+                desc: '1ビンゴ クリアの おいわい！<br>くるまの なかで すきな きょくを 1きょく かけられるよ。', 
+                count: 40 
+            },
+            { 
+                class: 'video', 
+                icon: '🎬', 
+                title: 'とくべつ どうが券', 
+                desc: 'ぜんぶビンゴ クリアの だいはっけん！<br>すきな どうがを ひとつ みることができるよ。', 
+                count: 10 
+            },
+            { 
+                class: 'juice', 
+                icon: '🧃', 
+                title: 'ジュース引きかえ券', 
+                desc: 'クイズ1もん せいかい！<br>おみせで すきな ジュースを 1つ えらべるよ。', 
+                count: 10 
+            },
+            { 
+                class: 'snack', 
+                icon: '🍩', 
+                title: 'おやつ引きかえ券', 
+                desc: 'クイズ2もん せいかい！ たいせいかい！<br>おみせで すきな おやつを 1つ えらべるよ。', 
+                count: 10 
+            },
+            { 
+                class: 'souvenir', 
+                icon: '🎁', 
+                title: 'おみやげチケット', 
+                desc: '1まいで 500えん いないの おみやげを ひとつ えらんで かうことができるよ。', 
+                count: 20 
+            }
+        ];
+
+        const board = document.getElementById('ticket-board');
+        let htmlContent = '';
+
+        ticketsData.forEach(ticket => {
+            for(let i = 0; i < ticket.count; i++) {
+                htmlContent += `
+                <div class="ticket ${ticket.class}">
+                    <div class="ticket-left">${ticket.icon}</div>
+                    <div class="ticket-right">
+                        <h3 class="ticket-title">${ticket.title}</h3>
+                        <p class="ticket-desc">${ticket.desc}</p>
+                    </div>
+                </div>
+                `;
+            }
+        });
+
+        board.innerHTML = htmlContent;
+    </script>
+
+</body>
+</html>
